@@ -44,7 +44,7 @@
       left: 50%;
       transform: translateX(-50%);
       z-index: 9998;
-      background: rgba(0, 0, 0, 0.75);
+      background: rgba(0, 0, 0, 0.78);
       color: #ffffff;
       padding: 10px 18px;
       border-radius: 999px;
@@ -63,23 +63,22 @@
 
   <div id="msg">รอเริ่มกล้อง...</div>
 
+  <video
+    id="ar-video"
+    src="./video.mp4"
+    preload="auto"
+    loop
+    muted
+    playsinline
+    webkit-playsinline
+    style="display:none;">
+  </video>
+
   <a-scene
     id="scene"
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; maxTrack: 1;"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
-
-    <a-assets timeout="15000">
-      <video
-        id="ar-video"
-        src="./video.mp4"
-        preload="auto"
-        loop="true"
-        playsinline
-        webkit-playsinline
-        muted>
-      </video>
-    </a-assets>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -89,7 +88,7 @@
         position="0 0 0.05"
         width="1.6"
         height="0.9"
-        material="shader: flat; side: double; src: #ar-video;">
+        material="shader: flat; side: double;">
       </a-plane>
     </a-entity>
   </a-scene>
@@ -102,18 +101,25 @@
     const target = document.getElementById('target');
     const vid = document.getElementById('ar-video');
     const videoPlane = document.getElementById('video-plane');
+
+    let videoTex = null;
     let lostTimer = null;
 
-    function primeVideoInGesture() {
-      vid.load();
-      vid.muted = true;
-      const p = vid.play();
-      if (p && p.catch) p.catch(() => {});
-      setTimeout(() => {
-        vid.pause();
-        vid.currentTime = 0;
-      }, 150);
+    function attachVideoTexture() {
+      const mesh = videoPlane.getObject3D('mesh');
+      if (!mesh || videoTex) return;
+      videoTex = new THREE.VideoTexture(vid);
+      videoTex.minFilter = THREE.LinearFilter;
+      videoTex.magFilter = THREE.LinearFilter;
+      videoTex.colorSpace = THREE.SRGBColorSpace;
+      mesh.material.map = videoTex;
+      mesh.material.needsUpdate = true;
     }
+
+    vid.addEventListener('error', () => {
+      const code = vid.error ? vid.error.code : 'unknown';
+      msg.textContent = `วิดีโอโหลดไม่ได้ (code: ${code})`;
+    });
 
     function startCameraNow() {
       const arSys = scene.systems && scene.systems['mindar-image-system'];
@@ -128,7 +134,8 @@
 
     startBtn.addEventListener('click', () => {
       overlay.style.display = 'none';
-      primeVideoInGesture();
+      vid.load();
+      attachVideoTexture();
       startCameraNow();
     });
 
@@ -137,21 +144,13 @@
         clearTimeout(lostTimer);
         lostTimer = null;
       }
+      attachVideoTexture();
       msg.textContent = 'เจอภาพแล้ว — กำลังเล่นวิดีโอ';
-
-      // บังคับอัปเดต texture ของ plane ให้ผูกกับ video เสมอ (ลดอาการจอดำ)
-      const mesh = videoPlane.getObject3D('mesh');
-      if (mesh && mesh.material && mesh.material.map) {
-        mesh.material.map.needsUpdate = true;
-      }
-
-      // พยายามเปิดเสียงแบบเงียบ ๆ ไม่บล็อกการเล่น และไม่ขึ้นข้อความให้กดซ้ำ
-      vid.muted = false;
+      vid.muted = true;
       const p = vid.play();
       if (p && p.catch) {
         p.catch(() => {
-          vid.muted = true;
-          vid.play().catch(() => {});
+          msg.textContent = 'วิดีโอเล่นไม่ได้ — เช็กไฟล์ video.mp4';
         });
       }
     });
