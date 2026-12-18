@@ -57,7 +57,7 @@
 
   <div id="start-overlay">
     <h2>สแกน AR วิดีโอ</h2>
-    <p>แตะปุ่มเพื่อเปิดกล้อง แล้วส่องรูปต้นแบบ</p>
+    <p>แตะปุ่มเพื่อเปิดกล้องและเปิดเสียง แล้วส่องรูปต้นแบบ</p>
     <button id="start-btn">เริ่มกล้อง AR</button>
   </div>
 
@@ -68,7 +68,6 @@
     src="./video.mp4"
     preload="auto"
     loop
-    muted
     playsinline
     webkit-playsinline
     style="display:none;">
@@ -116,6 +115,18 @@
       mesh.material.needsUpdate = true;
     }
 
+    function unlockSoundInGesture() {
+      vid.muted = false;
+      vid.volume = 1;
+      const p = vid.play();
+      if (p && p.then) {
+        p.then(() => {
+          vid.pause();
+          vid.currentTime = 0;
+        }).catch(() => {});
+      }
+    }
+
     vid.addEventListener('error', () => {
       const code = vid.error ? vid.error.code : 'unknown';
       msg.textContent = `วิดีโอโหลดไม่ได้ (code: ${code})`;
@@ -136,6 +147,7 @@
       overlay.style.display = 'none';
       vid.load();
       attachVideoTexture();
+      unlockSoundInGesture();
       startCameraNow();
     });
 
@@ -146,11 +158,13 @@
       }
       attachVideoTexture();
       msg.textContent = 'เจอภาพแล้ว — กำลังเล่นวิดีโอ';
-      vid.muted = true;
+      vid.muted = false;
+      vid.volume = 1;
       const p = vid.play();
       if (p && p.catch) {
         p.catch(() => {
-          msg.textContent = 'วิดีโอเล่นไม่ได้ — เช็กไฟล์ video.mp4';
+          vid.muted = true;
+          vid.play().catch(() => {});
         });
       }
     });
